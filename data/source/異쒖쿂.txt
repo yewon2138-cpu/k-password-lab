@@ -1,0 +1,4 @@
+이 폴더의 「한국어 학습용 어휘 목록.txt」는 국립국어원이 공공누리 제1유형(출처표시)으로 공개한 원본 파일을 수정 없이 보관한 것입니다.
+출처: 국립국어원, 「한국어 학습용 어휘 목록」(2003), https://www.korean.go.kr/front/etcData/etcDataView.do?etc_seq=70
+SHA-256: 3b49681f05d6a7490c13da2a2847e433effdf65da409fd295792d6ee33685064
+사전 재생성: tools/build.html 또는 node tools/build_dictionary.js vocab "data/source/한국어 학습용 어휘 목록.txt"

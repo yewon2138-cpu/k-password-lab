@@ -116,5 +116,5 @@
   function containsHangul(text) { return /[ㄱ-ㆎ가-힣]/.test(text); }
 
   global.Hangul = { korToEng: korToEng, engToKor: engToKor, containsHangul: containsHangul,
-                    KEY_TO_JAMO: KEY_TO_JAMO };
+                    KEY_TO_JAMO: KEY_TO_JAMO, CHO: CHO, JUNG: JUNG, JONG: JONG };
 })(typeof window !== 'undefined' ? window : globalThis);

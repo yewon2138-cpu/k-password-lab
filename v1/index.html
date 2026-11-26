@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 보안 정책: 페이지가 외부로 데이터를 보내는 통신(fetch, XHR, WebSocket, sendBeacon)과
+       폼 전송을 브라우저 차원에서 차단합니다. 입력 문자열은 절대 서버로 나가지 않습니다. -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>K-PASSWORD LAB</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">K</div>
+      <div>
+        <h1>K-PASSWORD LAB</h1>
+        <p>한영 자판 변환 패턴을 고려한 비밀번호 강도 평가 실험실</p>
+      </div>
+    </div>
+    <div class="status" id="libStatus"><span class="dot"></span><span>zxcvbn 불러오는 중…</span></div>
+  </header>
+
+  <div class="notice" role="note">
+    <strong>⚠ 실험용 가상 문자열만 입력하세요.</strong>
+    실제로 사용 중이거나 사용했던 비밀번호는 넣지 마세요. 모든 계산은 이 브라우저 안에서만 이루어지며
+    입력값을 서버로 전송하거나 저장하지 않습니다(새로고침하면 사라집니다).
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="single" role="tab">① 단일 분석</button>
+    <button class="tab" data-tab="batch" role="tab">② 일괄 실험</button>
+    <button class="tab" data-tab="converter" role="tab">③ 한영 변환기</button>
+    <button class="tab" data-tab="dict" role="tab">④ 고정 사전</button>
+    <button class="tab" data-tab="method" role="tab">⑤ 평가 기준·원리</button>
+  </nav>
+
+  <main>
+    <!-- ① 단일 분석 -->
+    <section class="panel active" id="tab-single">
+      <div class="card">
+        <label for="singleInput" class="label">분석할 가상 문자열</label>
+        <div class="row">
+          <input id="singleInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 placeholder="예: tkfkdgo123  (사랑해123을 영문 자판으로 입력한 것)">
+          <button id="singleBtn" class="btn primary">분석</button>
+        </div>
+        <div class="chips" id="singleExamples"></div>
+      </div>
+      <div id="singleResult"></div>
+    </section>
+
+    <!-- ② 일괄 실험 -->
+    <section class="panel" id="tab-batch">
+      <div class="card">
+        <div class="label">실험 데이터 입력 <span class="muted">— 한 줄에 하나씩 <code>문자열,집단</code> 형식</span></div>
+        <textarea id="batchInput" rows="10" spellcheck="false" placeholder="tkfkdgo123,한영변환형(사전포함)&#10;xq7#Lm2p,무작위형"></textarea>
+        <p class="hint">
+          • 마지막 쉼표(또는 탭) 뒤가 집단 이름입니다. 집단을 쓰지 않으면 <b>미분류</b>로 처리되어 탐지율·오탐률 계산에서 빠집니다.<br>
+          • 집단 이름에 <b>‘한영’</b>이 들어가면 실제 한국어 단어를 영문 자판으로 친 문자열(양성)로, 그 외는 한국어 기반이 아닌 문자열(음성)로 판정합니다.
+        </p>
+        <div class="row wrap">
+          <button id="loadSample" class="btn">예시 데이터 불러오기</button>
+          <button id="runBatch" class="btn primary">일괄 분석 실행</button>
+          <button id="downloadCsv" class="btn" disabled>CSV 다운로드</button>
+          <button id="clearBatch" class="btn ghost">지우기</button>
+        </div>
+      </div>
+      <div id="batchSummary"></div>
+      <div id="batchTable"></div>
+    </section>
+
+    <!-- ③ 한영 변환기 -->
+    <section class="panel" id="tab-converter">
+      <div class="grid2">
+        <div class="card">
+          <label class="label" for="korIn">한글 → 영문 자판 (실험 문자열 만들기)</label>
+          <input id="korIn" type="text" autocomplete="off" placeholder="예: 사랑해">
+          <div class="out" id="korOut">—</div>
+        </div>
+        <div class="card">
+          <label class="label" for="engIn">영문 자판 → 한글 조합 (역변환)</label>
+          <input id="engIn" type="text" autocomplete="off" spellcheck="false" placeholder="예: dkssudgktpdy">
+          <div class="out" id="engOut">—</div>
+        </div>
+      </div>
+      <p class="hint">두벌식 표준 배열 기준입니다. Shift + Q/W/E/R/T/O/P 는 ㅃ/ㅉ/ㄸ/ㄲ/ㅆ/ㅒ/ㅖ 로 바뀝니다.</p>
+    </section>
+
+    <!-- ④ 고정 사전 -->
+    <section class="panel" id="tab-dict">
+      <div class="card">
+        <div class="kv" id="dictMeta"></div>
+        <p class="hint">이 사전은 실험 전에 고정되었습니다. 앱 안에서는 사전을 수정할 수 없으며, 보고서에 아래 SHA-256 지문을 기록하면
+          실험 도중 사전이 바뀌지 않았음을 증명할 수 있습니다.</p>
+      </div>
+      <div class="card"><div id="dictTable"></div></div>
+    </section>
+
+    <!-- ⑤ 기준·원리 -->
+    <section class="panel" id="tab-method">
+      <div class="card prose">
+        <h2>평가 방식</h2>
+        <p><b>기존 방식</b>: <code>zxcvbn(문자열)</code> — 라이브러리 기본 사전(영어 단어, 유출 비밀번호, 이름 등)만 사용합니다.</p>
+        <p><b>개선 방식</b>: <code>zxcvbn(문자열, user_inputs)</code> — 고정 한국어 사전의 단어를 두벌식 영문 자판 문자열로 바꾼 목록(예: 사랑해 → tkfkdgo)을 <code>user_inputs</code>로 추가합니다.
+          점수·추측 횟수는 두 방식 모두 zxcvbn이 직접 계산하며, 이 앱은 숫자를 만들어 내거나 고치지 않습니다.</p>
+
+        <h2>탐지 판정 기준</h2>
+        <p>개선 방식 결과의 <code>sequence</code>(zxcvbn이 최종적으로 고른 문자열 분해 결과)에
+          <code>pattern = "dictionary"</code> 이고 <code>dictionary_name = "user_inputs"</code> 인 조각이 <b>1개 이상</b> 있으면 “한국어 단어 패턴 탐지”로 판정합니다.
+          (후보로만 찾고 최종 분해에 쓰이지 않은 매칭은 세지 않습니다.)</p>
+
+        <h2>탐지율 · 오탐률 계산식</h2>
+        <div class="formula">탐지율(%) = 양성 집단 중 탐지된 문자열 수 ÷ 양성 집단 문자열 수 × 100</div>
+        <div class="formula">오탐률(%) = 음성 집단 중 탐지된 문자열 수 ÷ 음성 집단 문자열 수 × 100</div>
+        <ul>
+          <li><b>양성 집단</b>: 집단 이름에 ‘한영’이 들어간 집단 (실제 한국어 단어를 영문 자판으로 입력한 문자열)</li>
+          <li><b>음성 집단</b>: 그 밖의 집단 (무작위형, 영어단어형 등 한국어 기반이 아닌 문자열)</li>
+          <li><b>미분류</b>: 계산에서 제외</li>
+          <li>‘사전미포함’ 집단도 양성이므로 전체 탐지율에 포함됩니다. 사전에 없는 단어를 놓치는 한계가 탐지율에 그대로 드러나도록 하기 위함입니다. 집단별 탐지율은 따로 표시됩니다.</li>
+        </ul>
+
+        <h2>지표 설명</h2>
+        <ul>
+          <li><b>score (0~4)</b>: zxcvbn 강도 등급. 0이 가장 약함.</li>
+          <li><b>guesses</b>: 공격자가 이 문자열을 맞히기까지 필요하다고 추정한 시도 횟수.</li>
+          <li><b>guesses_log10</b>: guesses의 상용로그. 값이 1 작으면 추측 횟수가 10배 적다는 뜻(더 약함).</li>
+          <li><b>평균 로그값</b>: 집단 내 guesses_log10의 산술평균.</li>
+        </ul>
+
+        <h2>한계</h2>
+        <ul>
+          <li>사전에 없는 한국어 단어는 탐지할 수 없습니다(③ 사전미포함 집단으로 확인).</li>
+          <li>짧은 단어는 무작위 문자열 속에 우연히 들어 있을 수 있어 오탐의 원인이 됩니다. 이를 줄이려고 영문 변환 길이 4자 미만 단어는 사전에서 제외하는 규칙을 미리 정했습니다.</li>
+          <li>사전 순서(rank)가 추측 횟수에 영향을 줍니다. 순서도 실험 전에 고정했습니다.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    K-PASSWORD LAB · 정보보호 진로탐구 IT 학술제 · zxcvbn 4.4.2 (Dropbox, MIT License) · 모든 연산은 브라우저 안에서만 수행됩니다.
+  </footer>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <script src="js/hangul.js"></script>
+  <script src="js/dictionary.js"></script>
+  <script src="js/evaluator.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
